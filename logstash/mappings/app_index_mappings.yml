@@ -1,0 +1,2 @@
+inframetrichost: "observability_{tenant}_index"
+dbmetric: "observability_{tenant}_index"

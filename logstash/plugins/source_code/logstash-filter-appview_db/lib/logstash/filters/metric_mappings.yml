@@ -1,0 +1,12 @@
+system.cpu.utilization: 
+  name: "Processor : CPU Utilization"
+  unit: "%"
+system.cpu.time: 
+  name: "Processor : CPU Load Average 15"
+  unit: "%"
+system.memory.usage: 
+  name: "Memory : % Used Memory"
+  unit: "Gigabytes"
+system.disk.io: 
+  name: "Disk : % Used Disk"
+  unit: "bytes"

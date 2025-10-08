@@ -1,0 +1,8 @@
+- pipeline.id: intake
+  path.config: "pipeline/intake.conf"
+- pipeline.id: transformation
+  path.config: "pipeline/transformation.conf"
+- pipeline.id: enrichment
+  path.config: "pipeline/enrichment.conf"
+- pipeline.id: dispatch
+  path.config: "pipeline/dispatch.conf"

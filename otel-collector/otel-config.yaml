@@ -1,0 +1,154 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: "0.0.0.0:4317"
+      http:
+        cors:
+          allowed_origins:
+            - "http://localhost:4200"
+            - "http://localhost:4201"
+            - "http://localhost:4202"
+            - "http://localhost:5173"
+            - "http://localhost:8888"
+            - "http://localhost:8080"
+        endpoint: "0.0.0.0:4318"
+  googlecloudmonitoring:
+    project_id: gen-lang-client-0166202428    
+    collection_interval: ${OTEL_RECEIVER_HOSTMETRICS_COLLECTION_INTERVAL}
+    metrics_list:
+      - metric_name: "cloudsql.googleapis.com/database/cpu/usage_time"
+      - metric_name: "cloudsql.googleapis.com/database/cpu/utilization"
+      - metric_name: "cloudsql.googleapis.com/database/memory/usage"
+      - metric_name: "cloudsql.googleapis.com/database/memory/utilization"
+      - metric_name: "cloudsql.googleapis.com/database/disk/bytes_used"
+      - metric_name: "cloudsql.googleapis.com/database/disk/utilization"
+      - metric_name: "cloudsql.googleapis.com/database/network/connections"
+
+  # --- End of the required nested block ---
+  hostmetrics:
+    collection_interval: ${OTEL_RECEIVER_HOSTMETRICS_COLLECTION_INTERVAL}
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.time:
+            enabled: true
+          system.cpu.utilization:
+            enabled: true
+      memory:
+        metrics:
+          system.memory.usage:
+            enabled: true
+          system.memory.utilization:
+            enabled: true
+      disk:
+        metrics:
+          system.disk.io:
+            enabled: true
+          system.disk.operations:
+            enabled: true
+          system.disk.operation_time:
+            enabled: true
+          system.disk.pending_operations:
+            enabled: true
+      filesystem:
+        metrics:
+          system.filesystem.usage:
+            enabled: true
+          system.filesystem.utilization:
+            enabled: true
+      # filesystem:
+      # load:
+      # network:
+      # paging:
+processors:
+  batch:  
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 400
+    spike_limit_mib: 100
+  resource:
+    attributes:
+      - key: hostname
+        action: insert
+        value: ${HOSTNAME}
+  # Single transform processor that handles ALL receiver identification
+  transform/receiver_identification:
+    error_mode: ignore
+    metric_statements:
+      # I think we don't need this for now
+      - context: datapoint
+        statements:
+          # Identify receiver based on metric name patterns
+          - set(resource.attributes["otel.receiver.name"], "hostmetrics") where IsMatch(metric.name, "^system\\.")
+          - set(resource.attributes["otel.receiver.name"], "smartagent") where IsMatch(metric.name, "^(sql|database|mysql|postgres)\\.")
+          - set(resource.attributes["otel.receiver.name"], "smartagent") where IsMatch(metric.name, "/database/")
+          # - set(resource.attributes["otel.receiver.name"], "smartagent") where IsMatch(metric.name, "^(sql|database|mysql|postgres)\\.") || IsMatch(metric.name, "/database/")
+          - set(resource.attributes["otel.receiver.name"], "prometheus") where IsMatch(metric.name, "^prometheus_")          
+          # Default to otlp for any unmatched metrics
+          - set(resource.attributes["otel.receiver.name"], "otlp") where resource.attributes["otel.receiver.name"] == nil
+      - context: resource
+        statements:
+          # Set telemetry source based on receiver - not being used, but could be useful or repurposed
+          - set(attributes["telemetry.source"], "infrastructure") where attributes["otel.receiver.name"] == "hostmetrics"
+          - set(attributes["telemetry.source"], "database") where attributes["otel.receiver.name"] == "smartagent"
+          - set(attributes["telemetry.source"], "monitoring") where attributes["otel.receiver.name"] == "prometheus"
+          - set(attributes["telemetry.source"], "application") where attributes["otel.receiver.name"] == "otlp"
+          
+          # Set your existing visualisation_app field. Since we are getting different metrics we need to know where to send them. 
+          - set(attributes["visualisation_app"], "inframetrichost") where attributes["otel.receiver.name"] == "hostmetrics"
+          - set(attributes["visualisation_app"], "dbmetric") where attributes["otel.receiver.name"] == "smartagent"
+          - set(attributes["visualisation_app"], "prom360") where attributes["otel.receiver.name"] == "prometheus"
+          - set(attributes["visualisation_app"], "app360") where attributes["otel.receiver.name"] == "otlp"
+    # Traces and logs are not being used in this MVP, but we can still tag them if needed
+    trace_statements:
+      - context: resource
+        statements:
+          - set(attributes["otel.receiver.name"], "otlp")
+          - set(attributes["telemetry.source"], "application")
+          - set(attributes["visualisation_app"], "app360")
+    log_statements:
+      - context: resource
+        statements:
+          - set(attributes["otel.receiver.name"], "otlp")
+          - set(attributes["telemetry.source"], "application")
+          - set(attributes["visualisation_app"], "app360")
+exporters:
+  # This is a nice way to see what's being sent to Logstash through the UI: http://localhost:9100/metrics (not used for anything else)
+  prometheus:
+    endpoint: "0.0.0.0:9100"
+
+  # Using splunk exporter as the default http was sending binary data making ir harder to transform and enrich.  
+  splunk_hec:
+    endpoint: "http://logstash:5044"
+    tls:
+      insecure: true
+    headers:
+      "Content-Type": "application/json"
+      "X-OTel-Collector": "true"
+    token: "your-logstash-token"
+  # Exporters for logs if needed
+  file:
+    path: /var/log/otel/collector_output.json
+  debug:
+    verbosity: detailed
+service:
+  telemetry:
+    logs:
+      level: debug
+    metrics:
+      level: detailed
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource, transform/receiver_identification, memory_limiter, batch]
+      exporters: [splunk_hec, debug]
+    metrics:
+      receivers: [otlp, hostmetrics, googlecloudmonitoring]
+      processors: [resource, transform/receiver_identification, memory_limiter, batch]
+      exporters: [splunk_hec, debug, prometheus]
+    # Uncomment if collecting logs
+    # logs:
+    #   receivers: [otlp]
+    #   processors: [resource, transform/receiver_identification, memory_limiter, batch]
+    #   exporters: [splunk_hec, debug]

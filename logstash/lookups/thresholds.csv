@@ -1,0 +1,4 @@
+source_host,region,minimum_threshold_warning,minimum_threshold_critical,maximum_threshold_warning,maximum_threshold_critical
+otel-collector,North America,-2,-1,1,2
+webapp_hostmetrics,Europe,-1,0,0,2
+webapp_openmetrics,South America,-1,0,1,5

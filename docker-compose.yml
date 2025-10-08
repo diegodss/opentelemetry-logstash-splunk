@@ -1,0 +1,97 @@
+version: "3.8"
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    # build: ./otel-collector # Optional: if we want to run an entryporint.sh
+    container_name: otel-collector
+    command: ["--config=/etc/otel-config.yaml"]
+    volumes:
+      - ./otel-collector/otel-config.yaml:/etc/otel-config.yaml
+      - ./otel-collector/gcp-sa-key.json:/etc/otel/gcp-sa-key.json:ro
+      # - otel-logs:/var/log/otel:Z # Optional: if we want to persist logs
+    ports:
+      - "4317:4317" # OTLP gRPC receiver
+      - "4318:4318" # OTLP HTTP receiver
+      - "9100:9100" # Prometheus/OpenMetrics Exporter Port
+    environment:
+      - OTEL_RECEIVER_HOSTMETRICS_COLLECTION_INTERVAL=${OTEL_RECEIVER_HOSTMETRICS_COLLECTION_INTERVAL}
+      - HOSTNAME=${OTEL_HOSTNAME}
+      - GOOGLE_APPLICATION_CREDENTIALS=${GOOGLE_APPLICATION_CREDENTIALS}
+    networks:
+      framework8_net:
+        ipv4_address: 10.89.100.3
+  nginx_hostmetrics:
+    build: ./nginx/webapp_hostmetrics
+    container_name: webapp_hostmetrics
+    ports:
+      - "8080:80"
+    networks:
+      framework8_net:
+        ipv4_address: 10.89.100.4
+    environment:
+      - OTEL_RECEIVER_HOSTMETRICS_COLLECTION_INTERVAL=${OTEL_RECEIVER_HOSTMETRICS_COLLECTION_INTERVAL}
+      - HOSTNAME=${NGINX_HOSTNAME}        
+  nginx_openmetrics:
+    build: ./nginx/webapp_openmetrics
+    container_name: webapp_openmetrics
+    ports:
+      - "8081:80"
+      - "9113:9113"  # Exporter metrics endpoint
+    networks:
+      framework8_net:
+        ipv4_address: 10.89.100.5
+    environment:
+      - OTEL_RECEIVER_HOSTMETRICS_COLLECTION_INTERVAL=${OTEL_RECEIVER_HOSTMETRICS_COLLECTION_INTERVAL}
+      - HOSTNAME=${NGINX2_HOSTNAME}
+  logstash:
+    build: ./logstash
+    container_name: logstash
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline
+      - ./logstash/logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./logstash/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
+      - ./logstash/lookups:/usr/share/logstash/lookups:ro
+      - ./logstash/mappings:/usr/share/logstash/mappings:ro
+      - ./logstash/logs:/usr/share/logstash/logs
+      - ./logstash/plugins:/usr/share/logstash/plugins
+    ports:
+      - "5044:5044"
+    environment:
+      - SPLUNK_HEC_TOKEN=${SPLUNK_HEC_TOKEN}
+      - SPLUNK_HEC_URL=${SPLUNK_HEC_URL}
+      - SPLUNK_HEC_PORT=${SPLUNK_HEC_PORT}
+      - H2_JDBC_PATH=${LOGSTASH_H2_JDBC_PATH}
+      - LOOKUP_PATH=${LOGSTASH_LOOKUP_PATH}
+      - SPLUNK_SOURCETYPE=${SPLUNK_SOURCETYPE}
+      - SPLUNK_SOURCE=${SPLUNK_SOURCE}
+    networks:
+      framework8_net: {}
+    # depends_on: #it's true, but I don't want to wait for splunk, I can start checking logs
+    #   - splunk
+  splunk:
+    image: splunk/splunk:9.3.1
+    container_name: splunk-otel
+    platform: linux/amd64
+    ports:
+      - "${SPLUNK_UI_PORT}:8000"
+      - "${SPLUNK_HEC_PORT}:8088"
+      - "8089:8089"
+    environment:
+      - SPLUNK_START_ARGS=--accept-license
+      - SPLUNK_PASSWORD=${SPLUNK_PASSWORD}
+      - SPLUNK_HEC_TOKEN=${SPLUNK_HEC_TOKEN}
+      - SPLUNK_ENABLE_LISTEN=true
+      - SPLUNK_HEC_TOKEN_INPUT_ENABLED=true
+      - SPLUNK_HEC_PORT=${SPLUNK_HEC_PORT}
+      - SPLUNK_HEC_SSL=false
+    volumes:
+      # - ./splunk/splunk-apps/disable_ssl:/opt/splunk/etc/apps/disable_ssl
+      - ./splunk/splunk-apps/observability_app:/opt/splunk/etc/apps/observability_app #custom dashboard apps you might have in Splunk      
+    networks:
+      framework8_net: {}
+networks:
+  framework8_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.89.100.0/24

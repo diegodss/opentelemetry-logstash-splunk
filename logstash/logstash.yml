@@ -1,0 +1,6 @@
+# logstash.yml
+xpack.monitoring.enabled: false # Elastic Appview monitoring not being used so we can disable it to reduce overhead.
+http.host: "0.0.0.0" #make Otel find logstash in the network.
+pipeline.ecs_compatibility: disabled #Using custom field mappings, so ECS compatibility is turned off to avoid conflicts
+log.level: debug #Enable detailed logs for troubleshooting during development or testing
+config.reload.automatic: true #Allow pipeline config changes to take effect without restarting Logstash.
