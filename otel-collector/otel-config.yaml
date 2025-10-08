@@ -144,7 +144,7 @@ service:
       processors: [resource, transform/receiver_identification, memory_limiter, batch]
       exporters: [splunk_hec, debug]
     metrics:
-      receivers: [otlp, hostmetrics, googlecloudmonitoring]
+      receivers: [otlp, hostmetrics] # googlecloudmonitoring: get credencials and add this back
       processors: [resource, transform/receiver_identification, memory_limiter, batch]
       exporters: [splunk_hec, debug, prometheus]
     # Uncomment if collecting logs

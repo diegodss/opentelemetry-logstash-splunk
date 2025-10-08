@@ -81,6 +81,14 @@ exporters:
       "Content-Type": "application/json"
     token: "your-logstash-token"
 
+  otlphttp:
+    endpoint: "http://otel-collector:4318"
+    tls:
+      insecure: true
+    headers:
+      "Content-Type": "application/x-protobuf"
+    # encoding: json  # I did not try this, it's a good idea to do next
+
   debug:
     verbosity: detailed
 
@@ -89,7 +97,7 @@ service:
     metrics:
       receivers: [hostmetrics, prometheus]
       processors: [resource, transform/receiver_identification, memory_limiter, batch]
-      exporters: [splunk_hec, debug]
+      exporters: [otlphttp, debug]
 EOF
 
 echo "Starting NGINX..."

@@ -20,7 +20,7 @@ opentelemery-logstash-splunk/
 
 The documentation with the initials scope defined for this PoC is in the link below
 
-[Project Documentation](./docs/Project Documentation.md)
+[Project Documentation](./docs/Project%20Documentation.md)
 
 
 ## Installation 
