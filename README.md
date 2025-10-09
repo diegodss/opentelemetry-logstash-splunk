@@ -373,8 +373,7 @@ event.log and plugins.log is currently being populated with the events received.
 
 ## Known Issues
 
-* Every time we restart new metrics are collected from hostmetrics receiver. Sometimes we have all metrics, sometimes just CPU and so on.
-* Enable SSL certificate for Splunk. This needs to be done every time Splunk is restarted. 
+* Every time we restart new metrics are collected from hostmetrics receiver. Sometimes we have all metrics, sometimes just CPU and so on. 
 * app_index_mappings.yml: The app is intentionally adding to the same index regarless of the app just to illustrate data ingesting.
 * It can be changed in mappings/app_index_mappings.yml. This needs to be decoupled from the logstash app. It should follow the same standard as the data enrichment layer. 
 * TODO: The code is marked with a few todo tags which can be searched and actioned.
